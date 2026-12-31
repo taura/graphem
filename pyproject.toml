@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "graphem"
+version = "0.1.0"
+description = "Load lots of experiment logs into sqlite3 and draw lots of graphs from them with matplotlib or gnuplot"
+readme = "README.md"
+requires-python = ">=3.8"
+authors = [{ name = "Kenjiro Taura" }]
+keywords = ["sqlite3", "matplotlib", "gnuplot", "plot", "log", "experiments"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Visualization",
+]
+dependencies = ["matplotlib"]
+
+[project.optional-dependencies]
+xlsx = ["openpyxl"]
+test = ["pytest", "openpyxl"]
+
+[project.scripts]
+txt2sql = "graphem.a2sql.txt2sql:main"
+csv2sql = "graphem.a2sql.csv2sql:main"
+xlsx2sql = "graphem.a2sql.xlsx2sql:main"
+xml2sql = "graphem.a2sql.xml2sql:main"
+
+[project.urls]
+Repository = "https://github.com/taura/graphem"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+packages = ["graphem", "graphem.a2sql"]
+py-modules = ["lots_plots"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

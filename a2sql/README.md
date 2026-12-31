@@ -34,7 +34,7 @@ This is achieved by
 ```
   txt2sql a.sqlite --table a_out_runtime \
                --exp './a.out (?P<x>.*)' \
-               --row 'running time: (.?<runtime>.*) sec' \
+               --row 'running time: (?P<runtime>.*) sec' \
                --file exp.log
 ```
 
@@ -42,7 +42,7 @@ This is achieved by
 
 * Each --exp REGEXP specifies a regular expression the command should pay attention to.  You can specify as many --exp options as you like. For each line that matches the expression, it extracts the part enclosed by parens (i.e., (?P<x>.*) in this example, and remembers the string as the specified name (i.e., 'x' in this case).  Each such name becomes a column name of the table. Note that the regular expression is Python's notation.  The effect of --exp is simply to 'remember' the current value of a variable you are interested in. In this example, the first line matches './a.out (?P<x>.*)', so  at this point, the system records the value of 'x' as '3'.
 
-* --row REGEXP is similar to --exp, but in addition, it emits a single row that has specified column values.  In this example, the second line matches 'running time: (.?<runtime>.*) sec', so at this point a row of two columns, x and runtime, is generated, whose values are x=3 and runtime=32.4.  This repeats until the end of file.
+* --row REGEXP is similar to --exp, but in addition, it emits a single row that has specified column values.  In this example, the second line matches 'running time: (?P<runtime>.*) sec', so at this point a row of two columns, x and runtime, is generated, whose values are x=3 and runtime=32.4.  This repeats until the end of file.
 
 This semantics is particularly useful to parse a text log having a hierarchical structure.  When you run benchmarks, you typically write a shell loop that looks like:
 

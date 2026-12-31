@@ -1,34 +1,16 @@
-#!/usr/bin/python3
-
+#!/usr/bin/env python3
+import sqlite3
 import lots_plots as lp
-db = "a.sqlite"
 
-g = lp.lots_plots()
+con = sqlite3.connect("a.sqlite")
+Ns = lp.distinct(con, "N")
+Ks = lp.distinct(con, "K")
 
-def mnk_vs_t_over_mnk():
-    """ a simplest example:
-          x-axis = M*N*K
-          y-axis = T/(M*N*K)
-    """
-    g.graphs((db, r"""select M*N*K,avg((T+0.0)/(M*N*K)) from a group by M,N,K"""),
-    )
+# a simplest example: x-axis = M*N*K, y-axis = T/(M*N*K)
+lp.draw(con, xs=["M*N*K"], ys=["avg((T+0.0)/(M*N*K))"])
 
+# a line for each combination of N and K
+lp.draw(con, xs=["M"], ys=["avg(T)"], N=Ns, K=Ks)
 
-def m_vs_t_with_nk_plots():
-    g.graphs((db, r"""select M,avg(T) from a where N={N} and K={K} group by M"""),
-             N=g.do_sql(db, "select distinct N from a order by N"),
-             K=g.do_sql(db, "select distinct K from a order by K"),
-    )
-
-def m_vs_t_with_n_plots_k_graphs():
-    g.graphs((db, r"""select M,avg(T) from a where N={N} and K={K} group by M"""),
-             graph_vars=["K"],
-             N=g.do_sql(db, "select distinct N from a order by N"),
-             K=g.do_sql(db, "select distinct K from a order by K"),
-    )
-
-
-mnk_vs_t_over_mnk()
-m_vs_t_with_nk_plots()
-m_vs_t_with_n_plots_k_graphs()
-
+# a graph for each K, and a line for each N in it
+lp.draw(con, xs=["M"], ys=["avg(T)"], chart_vars=["K"], N=Ns, K=Ks)

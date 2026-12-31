@@ -1,25 +1,29 @@
+
 # How to use this directory
 
 ```
 ./graphs_simple.py
 ```
 
-will display lots of graphs on screen with minimum parameters
+will display lots of graphs on screen with minimum parameters (with matplotlib)
 
 ```
 ./graphs.py
 ```
 
-will display lots of graphs on screen with a reaonable set of attributes (graph titles, plot titles, xlabels, ...)
-
-You can uncomment either of the two lines near the beginning of the file
+will display lots of graphs on screen with a reasonable set of attributes (graph titles, plot titles, xlabels, ...), and save them as svg files under graphs/
 
 ```
-# g.default_terminal = 'png'
-# g.default_terminal = 'epslatex color size 11cm,6.5cm font "" 10'
-# g.default_terminal = 'pdf'
-# g.default_terminal = 'eps'
+./graphs_gnuplot.py
 ```
 
-to generate png, tex, pdf, eps files, etc.
+will generate the same graphs under graphs/ with gnuplot. It generates tex files (epslatex) by default. You can uncomment one of the lines near the beginning of the file
+
+```
+# terminal, ext = "png", "png"
+# terminal, ext = "pdf", "pdf"
+# terminal, ext = "svg", "svg"
+```
+
+to generate png, pdf, and svg files.
 
