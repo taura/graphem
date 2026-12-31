@@ -38,7 +38,11 @@ This is achieved by
                --file exp.log
 ```
 
-* --table specifies the table name.
+* Arguments are processed from left to right, so their order matters. A file is loaded into the current table, with the --exp and --row given so far.
+
+* --table TABLE makes TABLE the current table. It is `result` at the beginning.
+
+* --drop drops the table the results are going to be written to, if it exists. It takes effect right before the first file is loaded into the table, so `--drop --table foo` and `--table foo --drop` both drop foo. If files are loaded into several tables after --drop, each is dropped once.
 
 * Each --exp REGEXP specifies a regular expression the command should pay attention to.  You can specify as many --exp options as you like. For each line that matches the expression, it extracts the part enclosed by parens (i.e., (?P<x>.*) in this example, and remembers the string as the specified name (i.e., 'x' in this case).  Each such name becomes a column name of the table. Note that the regular expression is Python's notation.  The effect of --exp is simply to 'remember' the current value of a variable you are interested in. In this example, the first line matches './a.out (?P<x>.*)', so  at this point, the system records the value of 'x' as '3'.
 
@@ -82,11 +86,11 @@ txt2sql a.db \
   --file exp.log
 ```
 
-If dbfile does not exist, it will be created.  If the table specified by --table does not exist in the database, it will be created.  If the table already exists, found data will be added to the database.  If the schema does not match, an error is signaled.  If you like to recreate the table, add --drop right before the --table option.  So the following is typical.
+If dbfile does not exist, it will be created.  If the table specified by --table does not exist in the database, it will be created.  If the table already exists, found data will be added to the database.  If the schema does not match, an error is signaled.  If you like to recreate the table, add --drop before the files.  So the following is typical.
 
 ```
 txt2sql a.db \
-  --drop --table result \
+  --table result --drop \
   --exp '---- x=(?P<x>.*) ----' \
   --exp '---- y=(?P<y>.*) ----' \
   --row 'running time: (?P<runtime>.*) sec' \
@@ -97,7 +101,7 @@ You may specify as many --file FILENAME options.  Actually, --file can be omitte
 
 ```
 txt2sql a.db \
-  --drop --table result \
+  --table result --drop \
   --exp '---- x=(?P<x>.*) ----' \
   --exp '---- y=(?P<y>.*) ----' \
   --row 'running time: (?P<runtime>.*) sec' \

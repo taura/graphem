@@ -71,3 +71,45 @@ def test_xlsx2sql(run, tmp_path):
     rows = run(xlsx2sql, ["--table", "t", "x=$1", "y=$2", "t.xlsx"],
                "select x, y from t")
     assert rows == [("a", 1), ("b", 2.5)]
+
+
+@pytest.fixture
+def db(run, tmp_path):
+    """a.sqlite has tables result, foo, and bar, each having a row 0"""
+    conn = sqlite3.connect(tmp_path / "a.sqlite")
+    for table in ["result", "foo", "bar"]:
+        conn.execute(f"create table {table} (file, line, x)")
+        conn.execute(f"insert into {table} values ('old', 1, 0)")
+    conn.commit()
+    conn.close()
+    (tmp_path / "1.txt").write_text("x 1\n")
+    (tmp_path / "2.txt").write_text("x 2\n")
+
+
+ALL = """select (select group_concat(x) from result),
+                (select group_concat(x) from foo),
+                (select group_concat(x) from bar)"""
+ROW = ["--row", r"x (?P<x>\d+)"]
+
+
+@pytest.mark.parametrize("args, expected", [
+    (["1.txt"], ("0,1", "0", "0")),
+    (["--drop", "1.txt"], ("1", "0", "0")),
+    (["--table", "foo", "1.txt"], ("0", "0,1", "0")),
+    (["--table", "foo", "--drop", "1.txt"], ("0", "1", "0")),
+    (["--drop", "--table", "result", "1.txt"], ("1", "0", "0")),
+    # what is dropped is the table written to, whichever comes first
+    (["--drop", "--table", "foo", "1.txt"], ("0", "1", "0")),
+    (["--drop", "--table", "foo", "--table", "bar", "1.txt"], ("0", "0", "1")),
+    # a table is dropped only once
+    (["--drop", "--table", "foo", "1.txt", "2.txt"], ("0", "1,2", "0")),
+    (["--drop", "--table", "foo", "1.txt", "--table", "bar", "1.txt", "--table", "foo", "2.txt"],
+     ("0", "1,2", "1")),
+    # it applies to all the tables written to after it
+    (["--table", "foo", "--drop", "1.txt", "--table", "bar", "2.txt"], ("0", "1", "2")),
+    (["--table", "foo", "1.txt", "--table", "bar", "--drop", "2.txt"], ("0", "0,1", "2")),
+    # a table can be dropped after it is loaded
+    (["--table", "foo", "1.txt", "--drop", "2.txt"], ("0", "2", "0")),
+])
+def test_txt2sql_drop(run, db, args, expected):
+    assert run(txt2sql, ROW + args, ALL) == [expected]

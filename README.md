@@ -16,7 +16,7 @@ or, in a clone of this repository, `pip install .` (`pip install -e .` if you wa
 # Quick start
 
 ```
-txt2sql a.sqlite --drop --table result \
+txt2sql a.sqlite --table result --drop \
   --exp 'x=(?P<x>\d+)' \
   --row 'running time: (?P<runtime>.*) sec' \
   logs/*.txt

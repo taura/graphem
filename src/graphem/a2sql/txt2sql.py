@@ -8,6 +8,12 @@ import sys
 
 dbg = 0
 
+# the table used until --table is given
+DEFAULT_TABLE = "result"
+
+# x=y x:=y
+COLUMN_VAL_PAT = re.compile("([^:=]+)(:?=)(.*)")
+
 def Ws(msg):
     """
     write msg to stdout
@@ -88,10 +94,12 @@ def apply_ctxt_regexp(line, regexp, columns, column_vals):
         return 1
     return 0
 
-def drop_table(db_cur, table_name):
+def drop_table(db_cur, table_name, tables):
     """
     drop table table_name
     """
+    # forget it, so that it is created again when a row is added
+    tables.pop(table_name, None)
     Es("dropping table %s\n" % table_name)
     drop_cmd = ("drop table if exists %s" % table_name)
     do_sql(db_cur, drop_cmd)
@@ -224,7 +232,15 @@ This is achieved by
                --row 'running time: (?P<runtime>.*) sec' \
                --file exp.log
 
---table specifies the table name.
+Arguments are processed from left to right, so their order matters.
+A file is loaded into the current table, with the --exp and --row given
+so far.
+
+--table TABLE makes TABLE the current table. It is 'result' at the beginning.
+--drop drops the table the results are going to be written to, if it
+exists.  It takes effect right before the first file is loaded into the
+table, so --drop --table foo and --table foo --drop both drop foo.  If
+files are loaded into several tables after --drop, each is dropped once.
 Each --exp REGEXP specifies a regular expression the command should
 pay attention to.  You can specify as many --exp options as you like.
 For each line that matches the expression, it extracts the part
@@ -282,11 +298,11 @@ If dbfile does not exist, it will be created.  If the table specified
 by --table does not exist in the database, it will be created.  If the
 table already exists, found data will be added to the database.  If
 the schema does not match, an error is signaled.  If you like to
-recreate the table, add --drop right before the --table option.  So the
+recreate the table, add --drop before the files.  So the
 following is typical.
 
 txt2sql a.db \
-  --drop --table result \
+  --table result --drop \
   --exp '---- x=(?P<x>.*) ----' \
   --exp '---- y=(?P<y>.*) ----' \
   --row 'running time: (?P<runtime>.*) sec' \
@@ -297,7 +313,7 @@ can be omitted.  So, you may convert many text logs into a single
 database file by something like
 
 txt2sql a.db \
-  --drop --table result \
+  --table result --drop \
   --exp '---- x=(?P<x>.*) ----' \
   --exp '---- y=(?P<y>.*) ----' \
   --row 'running time: (?P<runtime>.*) sec' \
@@ -312,16 +328,25 @@ def process_commands(db_cur, args):
     process commands
     """
     global dbg
-    # x=y x:=y
-    column_val_pat = re.compile("([^:=]+)(:?=)(.*)")
     drop_first = 0
-    table_name = "result"               # default table name
+    dropped = set()             # tables dropped since the last --drop
+    table_name = DEFAULT_TABLE
     tables = {}
     columns = []
     column_vals = {}
     ctxt_regexps = []
     row_regexps = []
     txt_file = ""
+
+    def load(txt_file):
+        # --drop takes effect here, when the table to write to is known.
+        # drop a table only once, or we lose files loaded into it so far
+        if drop_first and table_name not in dropped:
+            drop_table(db_cur, table_name, tables)
+            dropped.add(table_name)
+        process_file(db_cur, txt_file, ctxt_regexps, row_regexps,
+                     table_name, tables, columns, column_vals)
+
     n_args = len(args)
     i = 0
     while i < n_args:
@@ -333,12 +358,10 @@ def process_commands(db_cur, args):
             # specify table name
             table_name = args[i]
             i = i + 1
-            if drop_first:
-                drop_table(db_cur, table_name)
         elif arg == "--drop":
-            # specify table name
+            # drop tables right before writing to them (see load)
             drop_first = 1
-            drop_table(db_cur, table_name)
+            dropped.clear()
         elif arg == "--verbosity":
             # specify table name
             dbg = safe_atoi(args[i])
@@ -351,8 +374,7 @@ def process_commands(db_cur, args):
             # specify txt file name to import
             txt_file = args[i]
             i = i + 1
-            process_file(db_cur, txt_file, ctxt_regexps, row_regexps,
-                         table_name, tables, columns, column_vals)
+            load(txt_file)
         elif arg in ["--exp", "-e"]:
             # specify regexp that indicates context
             regexp = safe_re_compile(args[i])
@@ -369,20 +391,18 @@ def process_commands(db_cur, args):
             i = i + 1
         else:
             # either x=y type or filename
-            match = column_val_pat.match(arg)
+            match = COLUMN_VAL_PAT.match(arg)
             if match:
                 column = match.group(1)
                 val = interpret(column, match.group(3))
                 set_column(column, val, columns, column_vals)
             else:
                 txt_file = arg
-                process_file(db_cur, txt_file, ctxt_regexps, row_regexps,
-                             table_name, tables, columns, column_vals)
+                load(txt_file)
     # no --file given, read stdin
     if txt_file == "":
         Es("reading data from stdin ...\n")
-        process_file(db_cur, txt_file, ctxt_regexps, row_regexps,
-                     table_name, tables, columns, column_vals)
+        load(txt_file)
     for regexp_s, regexp, col in ctxt_regexps:
         if col[0] == 0:
             Es("warning : never matched regexp '%s'\n" % regexp_s)
@@ -410,9 +430,11 @@ Run 'txt2sql --help' to see more help.
         args = sys.argv[2:]
         conn = sqlite3.connect(db_sqlite)
         db_cur = conn.cursor()
-        process_commands(db_cur, args)
+        status = process_commands(db_cur, args)
         conn.commit()
+        if status != 0:
+            return 1
     return 0
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
