@@ -21,6 +21,9 @@ import sys
 
 dbg = 0
 
+# the table used until --table is given
+DEFAULT_TABLE = "result"
+
 def Ws(msg):
     """
     write msg to stdout
@@ -362,10 +365,12 @@ def process_file(db_cur, xml_file, record_tag, table_name, tables,
                      record_tag, tags, inner_tags, db_cur, insert_cmd,
                      outer_tags_values)
 
-def drop_table(db_cur, table_name):
+def drop_table(db_cur, table_name, tables):
     """
     drop table table_name
     """
+    # forget it, so that it is created again when a file is loaded
+    tables.pop(table_name, None)
     Es("dropping table %s\n" % table_name)
     drop_cmd = ("drop table if exists %s" % table_name)
     do_sql(db_cur, drop_cmd)
@@ -376,11 +381,23 @@ def process_commands(db_cur, args):
     """
     # x=y x:=y
     column_val_pat = re.compile("([^:=]+)(:?=)(.*)")
-    table_name = None
+    drop_first = 0
+    dropped = set()             # tables dropped since the last --drop
+    table_name = DEFAULT_TABLE
     tables = {}
     record_tag = None
     outer_tags = [(u"file", )]
     outer_tags_values = {}
+
+    def load(xml_file):
+        # --drop takes effect here, when the table to write to is known.
+        # drop a table only once, or we lose files loaded into it so far
+        if drop_first and table_name not in dropped:
+            drop_table(db_cur, table_name, tables)
+            dropped.add(table_name)
+        process_file(db_cur, xml_file, record_tag, table_name, tables,
+                     outer_tags, outer_tags_values)
+
     n_args = len(args)
     i = 0
     while i < n_args:
@@ -393,9 +410,9 @@ def process_commands(db_cur, args):
             table_name = args[i]
             i = i + 1
         elif arg == "--drop":
-            # specify table name
-            # drop_first = 1
-            drop_table(db_cur, table_name)
+            # drop tables right before writing to them (see load)
+            drop_first = 1
+            dropped.clear()
         elif arg == "--record_tag":
             # specify the tag
             record_tag = args[i]
@@ -404,8 +421,7 @@ def process_commands(db_cur, args):
             # specify xml file name to import
             xml_file = args[i]
             i = i + 1
-            process_file(db_cur, xml_file, record_tag, table_name, tables,
-                         outer_tags, outer_tags_values)
+            load(xml_file)
         else:
             # either x=y type or filename
             match = column_val_pat.match(arg)
@@ -417,8 +433,7 @@ def process_commands(db_cur, args):
                 outer_tags_values[column,] = val
             else:
                 xml_file = arg
-                process_file(db_cur, xml_file, record_tag, table_name, tables,
-                             outer_tags, outer_tags_values)
+                load(xml_file)
 
 def main():
     """

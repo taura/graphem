@@ -84,6 +84,8 @@ def db(run, tmp_path):
     conn.close()
     (tmp_path / "1.txt").write_text("x 1\n")
     (tmp_path / "2.txt").write_text("x 2\n")
+    (tmp_path / "1.xml").write_text("<r><rec><x>1</x></rec></r>")
+    (tmp_path / "2.xml").write_text("<r><rec><x>2</x></rec></r>")
 
 
 ALL = """select (select group_concat(x) from result),
@@ -92,7 +94,7 @@ ALL = """select (select group_concat(x) from result),
 ROW = ["--row", r"x (?P<x>\d+)"]
 
 
-@pytest.mark.parametrize("args, expected", [
+DROP_CASES = [
     (["1.txt"], ("0,1", "0", "0")),
     (["--drop", "1.txt"], ("1", "0", "0")),
     (["--table", "foo", "1.txt"], ("0", "0,1", "0")),
@@ -110,6 +112,15 @@ ROW = ["--row", r"x (?P<x>\d+)"]
     (["--table", "foo", "1.txt", "--table", "bar", "--drop", "2.txt"], ("0", "0,1", "2")),
     # a table can be dropped after it is loaded
     (["--table", "foo", "1.txt", "--drop", "2.txt"], ("0", "2", "0")),
-])
+]
+
+
+@pytest.mark.parametrize("args, expected", DROP_CASES)
 def test_txt2sql_drop(run, db, args, expected):
     assert run(txt2sql, ROW + args, ALL) == [expected]
+
+
+@pytest.mark.parametrize("args, expected", DROP_CASES)
+def test_xml2sql_drop(run, db, args, expected):
+    args = [arg.replace(".txt", ".xml") for arg in args]
+    assert run(xml2sql, ["--record_tag", "rec"] + args, ALL) == [expected]
