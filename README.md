@@ -51,3 +51,7 @@ The python sources are under src/graphem/. a2sql/bin/ and lots_plots/lib/ only h
 pip install -e '.[test]'
 pytest
 ```
+
+# License
+
+MIT. See [LICENSE](LICENSE). It does not cover xdemo/03_make_tex/classes/jlisting.sty, which was written by someone else.
